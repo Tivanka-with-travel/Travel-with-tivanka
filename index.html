@@ -242,9 +242,10 @@ footer { align-items: center; gap: 18px; flex-wrap: wrap; }
   overflow-x: auto;
   scroll-snap-type: x proximity;
   padding: 5px 5px 10px;
-  scrollbar-color: #ffffff75 transparent;
-  scrollbar-width: thin;
+  position: relative;
+  scrollbar-width: none;
 }
+.landmark-cards::-webkit-scrollbar { display: none; }
 .landmark-card {
   position: relative;
   display: flex;
@@ -616,32 +617,83 @@ function startSlideshow() {
   const playback = main.querySelector("[data-playback]");
   const count = main.querySelector(".landmark-count span");
   const progress = main.querySelector(".landmark-progress i");
+  const rail = main.querySelector(".landmark-cards");
+  const animations = new Map();
+  let exitingCard;
   let current = 0;
   let playing = !reduced.matches;
   let pointerInside = false;
   let focusInside = false;
 
-  function show(index) {
+  function arrangeCards(index, direction) {
+    const animate = !reduced.matches;
+    const positions = animate ? cards.map(card => card.hidden ? null : card.getBoundingClientRect()) : [];
+    const railBounds = rail.getBoundingClientRect();
+    const outgoing = positions[index];
+    const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
+
+    animations.forEach(animation => animation.cancel());
+    animations.clear();
+    exitingCard?.remove();
+    cards.forEach((card, cardIndex) => {
+      card.hidden = cardIndex === index;
+      card.style.order = (cardIndex - index + cards.length) % cards.length;
+    });
+    rail.scrollLeft = 0;
+    if (!animate) return;
+
+    const options = {duration: 600, easing: "cubic-bezier(.22,.61,.36,1)"};
+    cards.forEach((card, cardIndex) => {
+      if (card.hidden) return;
+      const bounds = card.getBoundingClientRect();
+      const from = positions[cardIndex];
+      const offset = from ? from.left - bounds.left : direction * (bounds.width + gap);
+      if (Math.abs(offset) < 1) return;
+      animations.set(card, card.animate([
+        {transform: `translateX(${offset}px)`, opacity: from ? 1 : 0},
+        {transform: "translateX(0)", opacity: 1}
+      ], options));
+    });
+
+    if (!outgoing || outgoing.right <= railBounds.left || outgoing.left >= railBounds.right) return;
+    const ghost = cards[index].cloneNode(true);
+    ghost.hidden = false;
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    Object.assign(ghost.style, {
+      position: "absolute", pointerEvents: "none",
+      top: `${outgoing.top - railBounds.top}px`,
+      left: `${outgoing.left - railBounds.left}px`,
+      width: `${outgoing.width}px`,
+      height: `${outgoing.height}px`
+    });
+    exitingCard = ghost;
+    rail.append(ghost);
+    ghost.animate([
+      {transform: "translateX(0)", opacity: 1},
+      {transform: `translateX(${-direction * (outgoing.width + gap)}px)`, opacity: 0}
+    ], options).onfinish = () => ghost.remove();
+  }
+
+  function show(index, direction = 1) {
+    if (index === current) return;
     const active = landmarks[index];
     const transition = reduced.matches ? "none" : "opacity 800ms ease";
     images[current].style.transition = transition;
     images[index].style.transition = transition;
     images[current].style.opacity = "0";
     images[index].style.opacity = "1";
+    arrangeCards(index, direction);
     current = index;
     heading.textContent = active.title;
     summary.textContent = active.summary;
     link.href = "#place/" + active.id;
     count.textContent = String(current + 1).padStart(2, "0");
-    cards.forEach((card, cardIndex) => {
-      card.hidden = cardIndex === current;
-      card.style.order = (cardIndex - current + cards.length) % cards.length;
-    });
     progress.style.width = `${(current + 1) / cards.length * 100}%`;
   }
 
   function move(direction) {
-    show((current + direction + landmarks.length) % landmarks.length);
+    show((current + direction + landmarks.length) % landmarks.length, direction);
   }
 
   function resetTimer() {
