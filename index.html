@@ -56,21 +56,36 @@
 
   @media (max-width: 400px) {
     header {
-      padding-inline: 10px;
-      gap: 7px;
-    }
-
-    header .brand {
+      padding-inline: 8px;
       gap: 5px;
     }
 
+    header .brand {
+      gap: 4px;
+      white-space: nowrap;
+    }
+
     header .brand svg {
-      width: 32px;
+      width: 24px;
+    }
+
+    header .brand span {
+      font-size: 10px;
+      letter-spacing: 0.3px;
+    }
+
+    header .brand strong {
+      font-size: 19px;
     }
 
     header .topcta {
-      padding-inline: 9px;
+      padding-inline: 6px;
+      font-size: 12px;
       white-space: nowrap;
+    }
+
+    header .menu {
+      flex: 0 0 40px;
     }
   }
 </style>
